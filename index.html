@@ -13,7 +13,6 @@ button{background:#0b6e4f;color:#fff;border:0;padding:13px 25px;font-size:18px;b
 .q{border:1px solid #ddd;border-radius:10px;padding:15px;margin:15px 0}
 .q p{font-weight:bold;font-size:18px}
 label{display:block;padding:8px;cursor:pointer}
-label:hover{background:#eef6f2}
 #progress{text-align:center;font-weight:bold;font-size:18px}
 #result{text-align:center;font-size:24px;font-weight:bold;margin:20px}
 .correct{background:#d9f2e3}
@@ -23,25 +22,21 @@ label:hover{background:#eef6f2}
 <body>
 <div class="box">
 <h1>امتحان شامل - المالية العامة</h1>
-
 <div id="start">
 <p>اكتب اسمك:</p>
 <input id="name" placeholder="الاسم">
 <br><br>
 <button onclick="startQuiz()">ابدأ الامتحان</button>
 </div>
-
 <div id="quiz" style="display:none">
 <p id="progress"></p>
 <div id="questions"></div>
-<button onclick="submitQuiz()">تسليم الامتحان</button>
+<button id="submitBtn" onclick="submitQuiz()">تسليم الامتحان</button>
 <div id="result"></div>
 </div>
 </div>
-
 <script>
-const SCRIPT_URL = "";
-
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwJDJW8gJaOAgGlnEgir6GR79Ky7NVYbfMVxjpbjxCjFEiSc4dA4T8-hx5XL8gyl73H/exec";
 const rawQuestions = [
 ["المالية العامة في تعريفها الحديث هي العلم الذي يدرس:",["النفقات الخاصة فقط","النشاط المالي للهيئات العامة إيرادًا وإنفاقًا","أرباح الشركات","أسعار الأسهم"],1],
 ["أركان المالية العامة الأساسية هي:",["النفقات والإيرادات والموازنة","الضرائب فقط","البنوك والبورصة","التجارة الخارجية"],0],
@@ -94,92 +89,47 @@ const rawQuestions = [
 ["العجز المقصود تتبناه الحكومة عمدًا من أجل:",["زيادة الركود","تحفيز النشاط الاقتصادي وقت الركود","رفع البطالة","خفض الإنتاج"],1],
 ["الرقابة على تنفيذ الموازنة تهدف إلى:",["زيادة الإنفاق دون حساب","التأكد من تنفيذها وفق الاعتمادات والقوانين","إلغاء الموازنة","إخفاء العجز"],1]
 ];
-
-let studentName = "";
-
+let studentName="";let submitted=false;
+function sendToSheet(data){return fetch(SCRIPT_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data)}).catch(function(){});}
 function startQuiz(){
-  studentName = document.getElementById("name").value.trim();
-  if(!studentName){ alert("اكتب اسمك الأول"); return; }
-
-  document.getElementById("start").style.display = "none";
-  document.getElementById("quiz").style.display = "block";
-
-  const box = document.getElementById("questions");
-  box.innerHTML = "";
-
-  rawQuestions.forEach((item, i) => {
-    let html = `<div class="q" id="q${i}"><p>${i+1}. ${item[0]}</p>`;
-    item[1].forEach((option, j) => {
-      html += `<label><input type="radio" name="q${i}" value="${j}" onchange="updateProgress()"> ${option}</label>`;
-    });
-    html += `</div>`;
-    box.innerHTML += html;
-  });
-
-  updateProgress();
-  window.scrollTo(0,0);
+studentName=document.getElementById("name").value.trim();
+if(!studentName){alert("اكتب اسمك الأول");return;}
+document.getElementById("start").style.display="none";
+document.getElementById("quiz").style.display="block";
+sendToSheet({name:studentName,status:"بدأ",answered:0,correct:0,wrong:0,score:""});
+const box=document.getElementById("questions");box.innerHTML="";
+rawQuestions.forEach(function(item,i){
+let html='<div class="q" id="q'+i+'"><p>'+(i+1)+". "+item[0]+"</p>";
+item[1].forEach(function(option,j){html+='<label><input type="radio" name="q'+i+'" value="'+j+'" onchange="updateProgress()"> '+option+"</label>";});
+html+="</div>";box.innerHTML+=html;
+});
+updateProgress();window.scrollTo(0,0);
 }
-
 function updateProgress(){
-  let answered = 0;
-  rawQuestions.forEach((_, i) => {
-    if(document.querySelector(`input[name="q${i}"]:checked`)) answered++;
-  });
-  document.getElementById("progress").textContent =
-    `حليت ${answered} من ${rawQuestions.length}`;
+let answered=0;
+rawQuestions.forEach(function(_,i){if(document.querySelector('input[name="q'+i+'"]:checked'))answered++;});
+document.getElementById("progress").textContent="حليت "+answered+" من "+rawQuestions.length;
 }
-
 async function submitQuiz(){
-  let score = 0;
-  let answered = 0;
-
-  rawQuestions.forEach((item, i) => {
-    const chosen = document.querySelector(`input[name="q${i}"]:checked`);
-    const labels = document.querySelectorAll(`#q${i} label`);
-
-    labels[item[2]].classList.add("correct");
-
-    if(chosen){
-      answered++;
-      if(Number(chosen.value) === item[2]){
-        score++;
-      } else {
-        labels[Number(chosen.value)].classList.add("wrong");
-      }
-    }
-
-    document.querySelectorAll(`input[name="q${i}"]`)
-      .forEach(input => input.disabled = true);
-  });
-
-  if(answered < rawQuestions.length){
-    if(!confirm(`انت حليت ${answered} من ${rawQuestions.length} بس، تسلم كده؟`)){
-      document.querySelectorAll("input[type=radio]")
-        .forEach(input => input.disabled = false);
-      return;
-    }
-  }
-
-  document.getElementById("result").textContent =
-    `${studentName}، نتيجتك: ${score} من ${rawQuestions.length}`;
-
-  if(SCRIPT_URL){
-    try{
-      await fetch(SCRIPT_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: {"Content-Type": "text/plain"},
-        body: JSON.stringify({
-          name: studentName,
-          score: score,
-          total: rawQuestions.length,
-          date: new Date().toLocaleString("ar-EG")
-        })
-      });
-    }catch(e){}
-  }
-
-  window.scrollTo(0, document.body.scrollHeight);
+if(submitted)return;
+let answered=0;let correct=0;
+rawQuestions.forEach(function(item,i){
+const chosen=document.querySelector('input[name="q'+i+'"]:checked');
+if(chosen){answered++;if(Number(chosen.value)===item[2])correct++;}
+});
+if(answered<rawQuestions.length&&!confirm("انت حليت "+answered+" من "+rawQuestions.length+" بس، تسلم كده؟"))return;
+submitted=true;const wrong=answered-correct;
+rawQuestions.forEach(function(item,i){
+const chosen=document.querySelector('input[name="q'+i+'"]:checked');
+const labels=document.querySelectorAll("#q"+i+" label");
+labels[item[2]].classList.add("correct");
+if(chosen&&Number(chosen.value)!==item[2])labels[Number(chosen.value)].classList.add("wrong");
+document.querySelectorAll('input[name="q'+i+'"]').forEach(function(input){input.disabled=true;});
+});
+document.getElementById("submitBtn").disabled=true;
+document.getElementById("result").textContent=studentName+"، نتيجتك: "+correct+" من "+rawQuestions.length;
+await sendToSheet({name:studentName,status:"خلص",answered:answered,correct:correct,wrong:wrong,score:correct+" من "+rawQuestions.length});
+window.scrollTo(0,document.body.scrollHeight);
 }
 </script>
 </body>
